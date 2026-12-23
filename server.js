@@ -66,10 +66,10 @@ io.on('connection',s=>{
     p=r.players.find(q=>q.token===token);
     if(!p){
       if(r.players.length>=12){r=null;return cb({error:'Room is full.'})}
-      p={id:Math.random().toString(36).slice(2,10),token,name,score:0,av:num(d.av,0,11,0)};r.players.push(p);
+      p={id:Math.random().toString(36).slice(2,10),token,name,score:0,av:num(d.av,0,9999,0)};r.players.push(p);
       if(r.phase!=='lobby')r.queue.push(p.id);
     }
-    p.name=name;p.av=num(d.av,0,11,0);
+    p.name=name;p.av=num(d.av,0,9999,0);
     if(p.sid){const old=io.sockets.sockets.get(p.sid);old?.emit('replaced');old?.disconnect(true)}
     p.sid=s.id;s.join(code);if(!r.players.some(q=>q.id===r.host&&q.sid))r.host=p.id;
     cb({code});s.emit('canvas',r.ops);say(r,`${p.name} joined`);state(r);

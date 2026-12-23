@@ -33,8 +33,21 @@ body{background:radial-gradient(#ffffff22 2px,transparent 3px) 0 0/26px 26px,lin
 @keyframes pop{from{transform:scale(.85);opacity:0}}@keyframes in{from{transform:translateX(-12px);opacity:0}}
 @keyframes wob{50%{transform:rotate(3deg)}}@keyframes float{to{transform:translateY(-45vh);opacity:0}}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}.conf{display:none}}
+h1{margin-top:3vh}.tag{color:#fff;text-align:center}.card{margin:14px auto;border:3px solid var(--ink)}
+#avs{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;align-items:center}#avs .big{grid-row:span 4;background:var(--soft);border-radius:18px;padding:6px}#avs>button{grid-column:1/-1;font-size:15px;padding:8px}
+.opt{display:flex;align-items:center;justify-content:space-between}#avs .opt button{font-size:20px;padding:1px 14px}
+svg{display:block;width:100%;overflow:visible}.eyes{animation:blink 4s infinite;transform-origin:32px 32px}@keyframes blink{94%,98%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.av{width:44px;height:46px;background:none;margin:auto}
+#stage{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:10px}.who{width:76px;font-size:13px;font-weight:700;overflow-wrap:anywhere;animation:pop .4s}.who .av{width:64px;height:68px;animation:hop 2s ease-in-out infinite}
+.pod0,.pod1,.pod2{border-bottom:30px solid #cbd2f0}.pod1{border-bottom:58px solid var(--sun)}.pod2{border-bottom:16px solid #e8a66b}
+.line{display:flex;align-items:center;gap:8px;justify-content:center}.line .av{margin:0;width:32px;height:34px}
+@keyframes hop{50%{transform:translateY(-6px)}}button:disabled{opacity:.55}
+.toast{position:fixed;top:30%;left:50%;translate:-50%;background:#087a3b;color:#fff;font-weight:800;padding:14px 22px;border-radius:99px;z-index:10;animation:pop .3s;white-space:nowrap}
+#setup{border:0;box-shadow:none}
+@media(min-width:900px){#game{display:grid;max-width:1200px;gap:10px;grid-template:"top top top" auto "bar bar bar" auto "players board log" 1fr "players tools log" auto "players reacts send" auto/170px 1fr 300px}
+#top{grid-area:top}#bar{grid-area:bar}#players{grid-area:players;flex-direction:column;overflow:auto}#players button{flex:none}#board{grid-area:board;align-self:center;min-height:0}canvas{max-height:66vh}#tools{grid-area:tools}#reacts{grid-area:reacts}#log{grid-area:log;min-height:0}#send{grid-area:send}}
 </style></head><body>
-<main id="home"><h1>Doodle Dash</h1><div class="card">
+<main id="home"><h1>Doodle Dash</h1><p class="tag">One draws, everyone else races to guess.</p><div class="card">
 <div id="avs"></div><input id="name" maxlength="16" placeholder="Username" autocomplete="off">
 <button class="main" id="create">Create room</button>
 <div class="row"><input id="code" maxlength="5" placeholder="Room code" autocapitalize="characters"><button id="join">Join room</button></div>
@@ -44,7 +57,7 @@ body{background:radial-gradient(#ffffff22 2px,transparent 3px) 0 0/26px 26px,lin
 <div id="bar"><i></i></div>
 <div id="players"></div>
 <div id="board"><canvas width="800" height="600"></canvas><div id="over">
-<h2 id="title"></h2><div id="choices" class="row"></div><div id="scores"></div>
+<h2 id="title"></h2><div id="stage"></div><p id="wait"></p><div id="choices" class="row"></div><div id="scores"></div>
 <div id="setup" class="card" style="margin:0;padding:0">
 <div class="row"><select id="level"><option>mixed</option><option>easy</option><option>medium</option><option>hard</option></select>
 <select id="rounds"><option value="2">2 rounds</option><option value="3" selected>3 rounds</option><option value="5">5 rounds</option></select>
@@ -62,9 +75,27 @@ const token=store.get('token')||Math.random().toString(36).slice(2)+Date.now().t
 const io_=io(),cv=document.querySelector('canvas'),g=cv.getContext('2d');
 let S,room,ops=[],color='#000000',size=6,fill=false,last,stroke,timer;
 $('name').value=store.get('name')||'';
-const AV=['🐱','🐶','🦊','🐼','🐸','🐵','🦁','🐯','🐨','🐰','🐙','🦄'],BG=i=>`hsl(${i*30} 85% 80%)`;
+const BG=i=>`hsl(${i*30} 85% 55%)`;
+const COL=['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#38d9c9','#4dabf7','#9775fa','#f783ac'];
+const ln=d=>`<path d="${d}" fill="none" stroke="#17204d" stroke-width="3" stroke-linecap="round"/>`,dot=(x,r)=>`<circle cx="${x}" cy="32" r="${r}" fill="#17204d"/>`;
+const EYES=[dot(24,4)+dot(40,4),`<g fill="#fff"><circle cx="24" cy="31" r="8"/><circle cx="40" cy="31" r="8"/></g>`+dot(25,4)+dot(39,4),ln('M19 33q5-7 10 0M35 33q5-7 10 0'),ln('M19 32h10M35 32h10'),dot(24,3)+dot(40,3)+ln('M16 32a8 8 0 1 0 16 0a8 8 0 1 0-16 0M32 32a8 8 0 1 0 16 0a8 8 0 1 0-16 0'),dot(24,4)+ln('M35 32q5-6 10 0')];
+const MOUTH=[ln('M24 43q8 8 16 0'),'<path d="M22 42h20q-10 16-20 0z" fill="#17204d"/>','<circle cx="32" cy="46" r="5" fill="#17204d"/>',ln('M26 45h12'),ln('M24 43q8 7 16 0')+'<path d="M29 47h8v4a4 4 0 0 1-8 0z" fill="#e64980"/>'];
+const HAT=['','<path d="M19 15l-2-13 9 7 6-9 6 9 9-7-2 13z" fill="#ffd23f" stroke="#17204d" stroke-width="2"/>','<path d="M16 17q16-22 32 0zM44 15h15v4H44z" fill="#17204d"/>','<path d="M22 15L32-2l10 17z" fill="#e64980"/><circle cx="32" cy="0" r="3" fill="#fff"/>','<path d="M32 12L18 4v16zM32 12l14-8v16z" fill="#e03131"/>',ln('M11 32C8 2 56 2 53 32')+'<path d="M6 28h8v14H6zM50 28h8v14h-8z" fill="#17204d"/>',ln('M32 11V2')+'<path d="M32 4q10-9 14 0-8 6-14 0z" fill="#2f9e44"/>'];
+const PARTS=[['Colour',COL],['Eyes',EYES],['Mouth',MOUTH],['Hat',HAT]];
+const split=v=>PARTS.map((p,i)=>Math.floor(v/10**i)%10%p[1].length);
+const svg=v=>{const[c,e,m,h]=split(v);return`<svg viewBox="0 -6 64 68" aria-hidden="true"><path d="M9 60V33a23 23 0 0 1 46 0v27q-6 4-11 0-6 4-12 0-6 4-12 0-5 4-11 0z" fill="${COL[c]}" stroke="#17204d" stroke-width="2.5"/><g class="eyes">${EYES[e]}</g>${MOUTH[m]}${HAT[h]}</svg>`};
+const face=(v,cls='av')=>{const d=el('span','');d.className=cls;d.innerHTML=svg(v);return d};
+const who_=(p,text,cls)=>{const d=el('div','');d.className=cls;d.append(face(p.av),el('span',text));return d};
 let av=+store.get('av')||0,prev='',muted=false,ac;
-AV.forEach((a,i)=>{const b=el('button',a,()=>{av=i;store.set('av',i);[...$('avs').children].forEach((x,j)=>x.classList.toggle('sel',j===i))});b.style.background=BG(i);if(i===av)b.className='sel';$('avs').append(b)});
+function build(){
+  const v=split(av),set=n=>{av=n;store.set('av',n);build()};
+  $('avs').replaceChildren(face(av,'big'),...PARTS.map(([name,list],i)=>{const row=el('div','');row.className='opt';
+    const go=d=>set(v.reduce((sum,x,j)=>sum+(j===i?(x+d+list.length)%list.length:x)*10**j,0));
+    row.append(el('button','‹',()=>go(-1)),el('span',name),el('button','›',()=>go(1)));row.firstChild.ariaLabel='Previous '+name;row.lastChild.ariaLabel='Next '+name;return row}),
+    el('button','🎲 Surprise me',()=>set(PARTS.reduce((sum,p,j)=>sum+(Math.random()*p[1].length|0)*10**j,0))));
+}
+build();
+let wasOk=false;
 function beep(...n){if(muted||!ac)return;n.forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.1;o.frequency.value=f;v.gain.setValueAtTime(.08,t);v.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.15)})}
 addEventListener('pointerdown',()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}});
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
@@ -101,12 +132,17 @@ io_.on('state',s=>{
   tick();bar();timer=setInterval(()=>{left=Math.max(0,left-1);tick();bar();if(s.phase==='draw'&&left&&left<=5)beep(520)},1000);
   const ranked=[...s.players].sort((a,b)=>b.score-a.score),changed=s.phase!==prev;prev=s.phase;
   if(changed&&s.phase==='choose'&&mine)beep(523,659,784);
-  if(changed&&s.phase==='over'){beep(523,659,784,1047);for(let i=0;i<70;i++)fx('conf','',{left:Math.random()*100+'%',background:BG(i%12).replace('80%','55%'),animationDelay:Math.random()+'s'})}
-  $('scores').replaceChildren(...(s.phase==='over'?ranked.map((p,i)=>el('h3',`${['🥇','🥈','🥉'][i]||i+1+'.'} ${AV[p.av]} ${p.name}: ${p.score}`)):s.phase==='reveal'?ranked.map(p=>el('div',`${AV[p.av]} ${p.name} +${s.gain[p.id]||0}`)):[]));
+  if(changed&&s.phase==='over'){beep(523,659,784,1047);for(let i=0;i<70;i++)fx('conf','',{left:Math.random()*100+'%',background:BG(i%12),animationDelay:Math.random()+'s'})}
+  const top3=[ranked[1],ranked[0],ranked[2]];
+  $('stage').replaceChildren(...(s.phase==='lobby'?s.players.map(p=>who_(p,p.name+(p.id===s.host?' 👑':''),'who')):s.phase==='over'?top3.map((p,i)=>p&&who_(p,`${p.name} ${p.score}`,'who pod'+i)).filter(Boolean):[]));
+  $('scores').replaceChildren(...(s.phase==='over'?ranked.slice(3).map((p,i)=>who_(p,`${i+4}. ${p.name}: ${p.score}`,'line')):s.phase==='reveal'?ranked.map(p=>who_(p,`${p.name} +${s.gain[p.id]||0}`,'line')):[]));
+  const ready=s.players.filter(p=>p.on).length>1;$('start').disabled=!ready;$('start').textContent=ready?(s.phase==='over'?'Play again':'Start game'):'Waiting for one more player';
+  $('wait').textContent=!host&&['lobby','over'].includes(s.phase)?'Waiting for the host to start':'';
+  const ok=!!s.players.find(p=>p.id===s.me)?.ok;if(ok&&!wasOk)fx('toast','You got it! +'+(s.gain[s.me]||0),{});wasOk=ok;
   $('reacts').hidden=mine||s.phase!=='draw';
   $('word').textContent=s.phase==='choose'?'':s.word+(s.word.includes('_')?' '+s.word.replace(/ /g,'').length:'');
   $('players').replaceChildren(...[...s.players].sort((a,b)=>b.score-a.score).map(p=>{
-    const b=el('button',`${p.id===s.drawer?'✏️ ':''}${p.ok?'✅ ':''}${p.name} ${p.score}${p.on?'':' (away)'}`,()=>{if(host&&p.id!==s.me&&confirmKick===p.id)io_.emit('kick',p.id);else if(host&&p.id!==s.me){confirmKick=p.id;b.textContent='Tap again to remove'}});const face=el('span',AV[p.av]);face.className='av';face.style.background=BG(p.av);b.prepend(face);if(p.ok)b.classList.add('ok');return b}));
+    const b=el('button',`${p.id===s.drawer?'✏️ ':''}${p.ok?'✅ ':''}${p.name} ${p.score}${p.on?'':' (away)'}`,()=>{if(host&&p.id!==s.me&&confirmKick===p.id)io_.emit('kick',p.id);else if(host&&p.id!==s.me){confirmKick=p.id;b.textContent='Tap again to remove'}});b.prepend(face(p.av));if(p.ok)b.classList.add('ok');return b}));
   $('over').hidden=s.phase==='draw';
   const win=[...s.players].sort((a,b)=>b.score-a.score)[0];
   $('title').textContent={lobby:'Room '+s.code,choose:mine?'Pick a word':who+' is picking a word',reveal:'Word: '+s.word,over:'Winner: '+win?.name,draw:''}[s.phase];
