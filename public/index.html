@@ -50,6 +50,12 @@ svg{display:block;width:100%;overflow:visible}.eyes{animation:blink 4s infinite;
 body{background:radial-gradient(#ffffff22 2px,transparent 3px) 0 0/26px 26px,linear-gradient(160deg,var(--a,#3b2fb5),var(--b,#2169d6));animation:drift 20s linear infinite}
 @keyframes drift{to{background-position:260px 260px,0 0}}.toast{animation:pop .3s,fade .4s 1.8s forwards}@keyframes fade{to{opacity:0;transform:translateY(-20px)}}
 #players button{animation:pop .3s}#choices button{animation:pop .4s backwards}#choices button:nth-child(2){animation-delay:.12s}#choices button:nth-child(n+3){animation-delay:.24s}
+#avs{display:flex;flex-direction:column;align-items:center}.big{width:120px;margin:auto}
+#closet{position:fixed;inset:0;z-index:8;background:#0b1038cc;overflow:auto;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)}
+#closet .card{animation:none}
+#closet h2{text-align:center}#closet .big{animation:hop 2s ease-in-out infinite}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}.tabs button{flex:1;padding:8px;font-size:14px}.tabs .on{background:var(--sun)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid button{padding:6px 2px;background:var(--soft)}.grid button.sel{background:#fff3bf}
 </style></head><body>
 <main id="home"><h1>Doodle Dash</h1><p class="tag">One draws, everyone else races to guess.</p><div class="card">
 <div id="avs"></div><input id="name" maxlength="16" placeholder="Username" autocomplete="off">
@@ -85,18 +91,27 @@ const ln=d=>`<path d="${d}" fill="none" stroke="#17204d" stroke-width="3" stroke
 const EYES=[dot(24,4)+dot(40,4),`<g fill="#fff"><circle cx="24" cy="31" r="8"/><circle cx="40" cy="31" r="8"/></g>`+dot(25,4)+dot(39,4),ln('M19 33q5-7 10 0M35 33q5-7 10 0'),ln('M19 32h10M35 32h10'),dot(24,3)+dot(40,3)+ln('M16 32a8 8 0 1 0 16 0a8 8 0 1 0-16 0M32 32a8 8 0 1 0 16 0a8 8 0 1 0-16 0'),dot(24,4)+ln('M35 32q5-6 10 0')];
 const MOUTH=[ln('M24 43q8 8 16 0'),'<path d="M22 42h20q-10 16-20 0z" fill="#17204d"/>','<circle cx="32" cy="46" r="5" fill="#17204d"/>',ln('M26 45h12'),ln('M24 43q8 7 16 0')+'<path d="M29 47h8v4a4 4 0 0 1-8 0z" fill="#e64980"/>'];
 const HAT=['','<path d="M19 15l-2-13 9 7 6-9 6 9 9-7-2 13z" fill="#ffd23f" stroke="#17204d" stroke-width="2"/>','<path d="M16 17q16-22 32 0zM44 15h15v4H44z" fill="#17204d"/>','<path d="M22 15L32-2l10 17z" fill="#e64980"/><circle cx="32" cy="0" r="3" fill="#fff"/>','<path d="M32 12L18 4v16zM32 12l14-8v16z" fill="#e03131"/>',ln('M11 32C8 2 56 2 53 32')+'<path d="M6 28h8v14H6zM50 28h8v14h-8z" fill="#17204d"/>',ln('M32 11V2')+'<path d="M32 4q10-9 14 0-8 6-14 0z" fill="#2f9e44"/>','<ellipse cx="32" cy="1" rx="15" ry="4" fill="none" stroke="#ffd23f" stroke-width="4"/>','<path d="M11 20L12 0l16 11zM53 20L52 0 36 11z" fill="#17204d"/>','<g fill="#f783ac"><circle cx="45" cy="8" r="5"/><circle cx="53" cy="12" r="5"/><circle cx="49" cy="18" r="5"/></g><circle cx="49" cy="12" r="3" fill="#ffd23f"/>'];
-const PARTS=[['Colour',COL],['Eyes',EYES],['Mouth',MOUTH],['Hat',HAT]];
+const EXTRA=['','<g fill="#e64980" opacity=".45"><circle cx="16" cy="41" r="4"/><circle cx="48" cy="41" r="4"/></g>','<path d="M32 39q-6-4-13 3 8 3 13-1 5 4 13 1-7-7-13-3z" fill="#5c3a21"/>','<path d="M32 56l-10-5v10zM32 56l10-5v10z" fill="#e03131"/>','<path d="M11 51q21 9 42 0v7q-21 9-42 0zM40 58h8v10h-8z" fill="#2f9e44"/>','<path d="M15 27h15v6q-7 6-15 0zM34 27h15v6q-8 6-15 0zM29 28h6v2h-6z" fill="#111"/>',ln('M22 50l10 9 10-9')+'<circle cx="32" cy="60" r="5" fill="#ffd23f"/>','<path d="M16 39h.1M20 42h.1M15 43h.1M48 39h.1M44 42h.1M49 43h.1" stroke="#7a4b2a" stroke-width="3" stroke-linecap="round"/>','<path d="M14 40q2 22 18 22t18-22q-6 14-18 13T14 40z" fill="#f1f3f5" stroke="#17204d"/>','<path d="M29 50h6l3 13-6 5-6-5z" fill="#1c7ed6"/>'];
+const PARTS=[['Colour',COL],['Eyes',EYES],['Mouth',MOUTH],['Hat',HAT],['Extra',EXTRA]];
 const split=v=>PARTS.map((p,i)=>Math.floor(v/10**i)%10%p[1].length);
-const svg=v=>{const[c,e,m,h]=split(v);return`<svg viewBox="0 -6 64 68" aria-hidden="true"><path d="M9 60V33a23 23 0 0 1 46 0v27q-6 4-11 0-6 4-12 0-6 4-12 0-5 4-11 0z" fill="${COL[c]}" stroke="#17204d" stroke-width="2.5"/><g class="eyes">${EYES[e]}</g>${MOUTH[m]}${HAT[h]}</svg>`};
+const svg=v=>{const[c,e,m,h]=split(v);return`<svg viewBox="0 -6 64 68" aria-hidden="true"><path d="M9 60V33a23 23 0 0 1 46 0v27q-6 4-11 0-6 4-12 0-6 4-12 0-5 4-11 0z" fill="${COL[c]}" stroke="#17204d" stroke-width="2.5"/><g class="eyes">${EYES[e]}</g>${MOUTH[m]}${EXTRA[split(v)[4]]}${HAT[h]}</svg>`};
 const face=(v,cls='av')=>{const d=el('span','');d.className=cls;d.innerHTML=svg(v);return d};
 const who_=(p,text,cls)=>{const d=el('div','');d.className=cls;d.append(face(p.av),el('span',text));return d};
 let av=+store.get('av')||0,prev='',muted=false,ac;
+let tab=0;
+const closet=el('div','');closet.id='closet';closet.hidden=true;document.body.append(closet);
+const worn=(i,x)=>av+(x-split(av)[i])*10**i;
+const setAv=n=>{av=n;store.set('av',n);build()};
 function build(){
-  const v=split(av),set=n=>{av=n;store.set('av',n);build()};
-  $('avs').replaceChildren(face(av,'big'),...PARTS.map(([name,list],i)=>{const row=el('div','');row.className='opt';
-    const go=d=>set(v.reduce((sum,x,j)=>sum+(j===i?(x+d+list.length)%list.length:x)*10**j,0));
-    row.append(el('button','‹',()=>go(-1)),el('span',name),el('button','›',()=>go(1)));row.firstChild.ariaLabel='Previous '+name;row.lastChild.ariaLabel='Next '+name;return row}),
-    el('button','🎲 Surprise me',()=>set(PARTS.reduce((sum,p,j)=>sum+(Math.random()*p[1].length|0)*10**j,0))));
+  const open=el('button','👕 Open wardrobe',()=>{closet.hidden=false});
+  $('avs').replaceChildren(face(av,'big'),open);
+  const tabs=el('div',''),grid=el('div',''),foot=el('div','');tabs.className='tabs';grid.className='grid';foot.className='row';
+  PARTS.forEach(([name],i)=>{const b=el('button',name,()=>{tab=i;build()});if(i===tab)b.className='on';tabs.append(b)});
+  PARTS[tab][1].forEach((_,x)=>{const b=el('button','',()=>setAv(worn(tab,x)));b.append(face(worn(tab,x)));b.ariaLabel=PARTS[tab][0]+' '+(x+1);if(split(av)[tab]===x)b.className='sel';grid.append(b)});
+  foot.append(el('button','🎲 Surprise me',()=>setAv(PARTS.reduce((n,p,j)=>n+(Math.random()*p[1].length|0)*10**j,0))),el('button','Done ✓',()=>{closet.hidden=true}));
+  foot.lastChild.className='main';
+  const box=el('div','');box.className='card';box.append(el('h2','Wardrobe'),face(av,'big'),tabs,grid,foot);
+  const y=closet.scrollTop;closet.replaceChildren(box);closet.scrollTop=y;
 }
 build();
 let wasOk=false;
