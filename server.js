@@ -1,5 +1,6 @@
 const express=require('express'),http=require('http'),fs=require('fs'),{Server}=require('socket.io');
 const app=express(),srv=http.createServer(app),io=new Server(srv);
+app.use((q,res,n)=>{res.set('X-Doodle','1');n()});
 app.use(express.static(__dirname+'/public'));
 const WORDS={};for(const l of ['easy','medium','hard'])WORDS[l]=[...new Set(fs.readFileSync(`${__dirname}/words/${l}.txt`,'utf8').split(/[,\n]/).map(w=>w.trim().toLowerCase()).filter(Boolean))];
 const rooms=new Map();

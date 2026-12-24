@@ -56,18 +56,21 @@ body{background:radial-gradient(#ffffff22 2px,transparent 3px) 0 0/26px 26px,lin
 #closet h2{text-align:center}#closet .big{animation:hop 2s ease-in-out infinite}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}.tabs button{flex:1;padding:8px;font-size:14px}.tabs .on{background:var(--sun)}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid button{padding:6px 2px;background:var(--soft)}.grid button.sel{background:#fff3bf}
+#sound,#wake{position:fixed;left:50%;translate:-50%;width:min(92vw,340px);background:#fff;border:3px solid var(--ink);border-radius:16px;padding:14px;z-index:20;text-align:center;font-weight:700}
+#sound{top:20%;display:flex;flex-direction:column;gap:12px}#sound label{display:flex;justify-content:space-between;gap:8px}#wake{bottom:20px}
+body.typing #players,body.typing #reacts,body.typing #bar{display:none}body.typing canvas{max-height:calc(var(--vh,100vh)*.5)}body.typing #log{min-height:40px}body.typing #game{gap:4px;padding:0}
 </style></head><body>
 <main id="home"><h1>Doodle Dash</h1><p class="tag">One draws, everyone else races to guess.</p><div class="card">
 <div id="avs"></div><input id="name" maxlength="16" placeholder="Username" autocomplete="off">
 <button class="main" id="create">Create room</button>
 <div class="row"><input id="code" maxlength="5" placeholder="Room code" autocapitalize="characters"><button id="join">Join room</button></div>
-<button id="rejoin" hidden></button><button id="theme"></button><p id="err" role="alert"></p></div></main>
+<button id="rejoin" hidden></button><button id="theme"></button><button id="snd">🔊 Sound</button><p id="err" role="alert"></p></div></main>
 <main id="game" hidden>
 <div id="top"><b id="info"></b><span id="word"></span><button id="mute">🔊</button><button id="share">Invite</button><button id="leave">Leave</button><select id="menu" aria-label="Host controls" hidden><option value="">⚙</option><option value="skip">Skip turn</option><option value="end">End game</option></select></div>
 <div id="bar"><i></i></div>
 <div id="players"></div>
 <div id="board"><canvas width="800" height="600"></canvas><div id="over">
-<h2 id="title"></h2><div id="stage"></div><p id="wait"></p><div id="choices" class="row"></div><div id="scores"></div><button id="save" hidden>Save drawing</button>
+<h2 id="title"></h2><div id="stage"></div><p id="wait"></p><div id="choices" class="row"></div><div id="scores"></div><button id="wa" hidden>Invite on WhatsApp</button><button id="save" hidden>Save drawing</button>
 <div id="setup" class="card" style="margin:0;padding:0">
 <div class="row"><select id="level"><option>mixed</option><option>easy</option><option>medium</option><option>hard</option></select>
 <select id="rounds"><option value="2">2 rounds</option><option value="3" selected>3 rounds</option><option value="5">5 rounds</option></select>
@@ -115,9 +118,15 @@ function build(){
 }
 build();
 let wasOk=false;
-function beep(...n){if(muted||!ac)return;n.forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.1;o.frequency.value=f;v.gain.setValueAtTime(.08,t);v.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.15)})}
+function beep(...n){if(!vol.fx||!ac)return;n.forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.1;o.frequency.value=f;v.gain.setValueAtTime(vol.fx/1000,t);v.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.15)})}
 addEventListener('pointerdown',()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}});
-$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+const vol={music:+(store.get('music')??30),fx:+(store.get('fx')??80)};
+const panel=el('div','');panel.id='sound';panel.hidden=true;
+for(const [k,n] of [['music','🎵 Music'],['fx','🔔 Effects']]){const r=document.createElement('input');r.type='range';r.value=vol[k];r.oninput=()=>{vol[k]=+r.value;store.set(k,r.value)};const l=el('label',n);l.append(r);panel.append(l)}
+panel.append(el('button','Done',()=>{panel.hidden=true}));document.body.append(panel);
+$('mute').onclick=()=>{panel.hidden=!panel.hidden};
+const TUNE=[262,330,392,330,294,349,440,349,262,330,392,523,494,392,330,294];let note=0;
+setInterval(()=>{if(!ac||!vol.music||document.hidden)return;const o=ac.createOscillator(),v=ac.createGain(),at=ac.currentTime;o.type='triangle';o.frequency.value=TUNE[note++%TUNE.length];v.gain.setValueAtTime(vol.music/2000,at);v.gain.exponentialRampToValueAtTime(.001,at+.38);o.connect(v).connect(ac.destination);o.start(at);o.stop(at+.4)},400);
 function fx(cls,text,style){const e=el('div',text);e.className=cls;Object.assign(e.style,style);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 ['👍','👎','😂','🔥','😮'].forEach(e=>$('reacts').append(el('button',e,()=>io_.emit('react',e))));
 io_.on('react',m=>fx('fx',m.e+' '+m.name,{left:10+Math.random()*60+'%',bottom:'30%'}));
@@ -159,7 +168,7 @@ io_.on('state',s=>{
   $('wait').textContent=!host&&['lobby','over'].includes(s.phase)?'Waiting for the host to start':'';
   const ok=!!s.players.find(p=>p.id===s.me)?.ok;if(ok&&!wasOk)fx('toast','You got it! +'+(s.gain[s.me]||0),{});if(ok&&!wasOk){navigator.vibrate?.(80);for(let i=0;i<30;i++)fx('conf','',{left:Math.random()*100+'%',background:BG(i%12)})}wasOk=ok;
   if(changed&&s.phase==='draw')fx('toast',mine?'Your turn to draw!':who+' is drawing',{});
-  $('menu').hidden=!host||s.phase==='lobby';$('save').hidden=s.phase!=='reveal';
+  $('wa').hidden=s.phase!=='lobby';$('menu').hidden=!host||s.phase==='lobby';$('save').hidden=s.phase!=='reveal';
   if(changed&&s.phase==='choose'&&mine)navigator.vibrate?.(150);
   $('reacts').hidden=mine||s.phase!=='draw';
   $('word').textContent=s.phase==='choose'?'':s.word+(s.word.includes('_')?' '+s.word.replace(/ /g,'').length:'');
@@ -221,6 +230,20 @@ const THEMES=[['Ocean','#3b2fb5','#2169d6'],['Sunset','#8f2d7a','#d9542b'],['For
 let th=+store.get('theme')||0;
 function theme(){const[n,a,b]=THEMES[th%5];document.body.style.setProperty('--a',a);document.body.style.setProperty('--b',b);$('theme').textContent='🎨 Theme: '+n;store.set('theme',th%5)}
 $('theme').onclick=()=>{th=(th+1)%5;theme()};theme();
+$('snd').onclick=()=>$('mute').click();
+$('wa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('Play Doodle Dash with me! '+location.origin+'/?room='+room),'_blank');
+const wake=el('div','⏳ Waking up the server. This can take about a minute…');wake.id='wake';wake.hidden=true;document.body.append(wake);
+let slow=setTimeout(()=>wake.hidden=io_.connected,1500);
+io_.on('connect',()=>{clearTimeout(slow);wake.hidden=true});
+io_.on('disconnect',()=>{slow=setTimeout(()=>wake.hidden=io_.connected,3000)});
+navigator.serviceWorker?.register('/sw.js').catch(()=>{});
+const invited=new URLSearchParams(location.search).get('room');
+if(invited){history.replaceState(null,'','/');if(store.get('name'))enter(false,invited.toUpperCase());else{$('join').textContent='Join '+invited.toUpperCase();$('join').className='main';$('create').className=''}}
+const vv=window.visualViewport,fit=()=>{if(!vv)return;document.body.style.height=vv.height+'px';document.body.style.setProperty('--vh',vv.height+'px');if(document.body.classList.contains('typing'))scrollTo(0,0)};
+vv?.addEventListener('resize',fit);
+$('msg').onfocus=()=>{if(innerWidth<900){document.body.classList.add('typing');fit()}};
+$('msg').onblur=()=>{document.body.classList.remove('typing');fit()};
+$('send').querySelector('button').onpointerdown=e=>e.preventDefault();
 $('menu').onchange=()=>{if($('menu').value)io_.emit($('menu').value);$('menu').value=''};
 $('save').onclick=()=>{const a=document.createElement('a');a.href=cv.toDataURL();a.download='doodle.png';a.click()};
 const awake=()=>{if(room&&!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};
