@@ -46,23 +46,27 @@ svg{display:block;width:100%;overflow:visible}.eyes{animation:blink 4s infinite;
 #setup{border:0;box-shadow:none}
 @media(min-width:900px){#game{display:grid;max-width:1200px;gap:10px;grid-template:"top top top" auto "bar bar bar" auto "players board log" 1fr "players tools log" auto "players reacts send" auto/170px 1fr 300px}
 #top{grid-area:top}#bar{grid-area:bar}#players{grid-area:players;flex-direction:column;overflow:auto}#players button{flex:none}#board{grid-area:board;align-self:center;min-height:0}canvas{max-height:66vh}#tools{grid-area:tools}#reacts{grid-area:reacts}#log{grid-area:log;min-height:0}#send{grid-area:send}}
+#top button,#top select{padding:6px 8px}#top #menu{width:48px}#word{flex:1;min-width:0;text-align:center}#setup .row{flex-wrap:wrap}
+body{background:radial-gradient(#ffffff22 2px,transparent 3px) 0 0/26px 26px,linear-gradient(160deg,var(--a,#3b2fb5),var(--b,#2169d6));animation:drift 20s linear infinite}
+@keyframes drift{to{background-position:260px 260px,0 0}}.toast{animation:pop .3s,fade .4s 1.8s forwards}@keyframes fade{to{opacity:0;transform:translateY(-20px)}}
+#players button{animation:pop .3s}#choices button{animation:pop .4s backwards}#choices button:nth-child(2){animation-delay:.12s}#choices button:nth-child(n+3){animation-delay:.24s}
 </style></head><body>
 <main id="home"><h1>Doodle Dash</h1><p class="tag">One draws, everyone else races to guess.</p><div class="card">
 <div id="avs"></div><input id="name" maxlength="16" placeholder="Username" autocomplete="off">
 <button class="main" id="create">Create room</button>
 <div class="row"><input id="code" maxlength="5" placeholder="Room code" autocapitalize="characters"><button id="join">Join room</button></div>
-<button id="rejoin" hidden></button><p id="err" role="alert"></p></div></main>
+<button id="rejoin" hidden></button><button id="theme"></button><p id="err" role="alert"></p></div></main>
 <main id="game" hidden>
-<div id="top"><b id="info"></b><span id="word"></span><button id="mute">🔊</button><button id="share">Invite</button><button id="leave">Leave</button></div>
+<div id="top"><b id="info"></b><span id="word"></span><button id="mute">🔊</button><button id="share">Invite</button><button id="leave">Leave</button><select id="menu" aria-label="Host controls" hidden><option value="">⚙</option><option value="skip">Skip turn</option><option value="end">End game</option></select></div>
 <div id="bar"><i></i></div>
 <div id="players"></div>
 <div id="board"><canvas width="800" height="600"></canvas><div id="over">
-<h2 id="title"></h2><div id="stage"></div><p id="wait"></p><div id="choices" class="row"></div><div id="scores"></div>
+<h2 id="title"></h2><div id="stage"></div><p id="wait"></p><div id="choices" class="row"></div><div id="scores"></div><button id="save" hidden>Save drawing</button>
 <div id="setup" class="card" style="margin:0;padding:0">
 <div class="row"><select id="level"><option>mixed</option><option>easy</option><option>medium</option><option>hard</option></select>
 <select id="rounds"><option value="2">2 rounds</option><option value="3" selected>3 rounds</option><option value="5">5 rounds</option></select>
 <select id="time"><option value="60">60 s</option><option value="80" selected>80 s</option><option value="120">120 s</option></select></div>
-<div class="row"><select id="hints"><option value="0">No hints</option><option value="1">1 hint</option><option value="2" selected>2 hints</option><option value="3">3 hints</option></select><select id="choices_n"><option value="2">2 words</option><option value="3" selected>3 words</option><option value="5">5 words</option></select></div>
+<div class="row"><select id="hints"><option value="0">No hints</option><option value="1">1 hint</option><option value="2" selected>2 hints</option><option value="3">3 hints</option></select><select id="mode"><option value="normal">Show blanks</option><option value="hidden">Hide length</option></select><select id="choices_n"><option value="2">2 words</option><option value="3" selected>3 words</option><option value="5">5 words</option></select></div>
 <input id="custom" placeholder="Your own words, comma separated"><button class="main" id="start">Start game</button></div></div></div>
 <div id="tools"></div><div id="reacts" hidden></div><div id="log"></div>
 <form id="send"><input id="msg" maxlength="100" placeholder="Type your guess" autocomplete="off"><button class="main">Send</button></form>
@@ -76,11 +80,11 @@ const io_=io(),cv=document.querySelector('canvas'),g=cv.getContext('2d');
 let S,room,ops=[],color='#000000',size=6,fill=false,last,stroke,timer;
 $('name').value=store.get('name')||'';
 const BG=i=>`hsl(${i*30} 85% 55%)`;
-const COL=['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#38d9c9','#4dabf7','#9775fa','#f783ac'];
+const COL=['#ff6b6b','#ffa94d','#ffd43b','#69db7c','#38d9c9','#4dabf7','#9775fa','#f783ac','#ced4da','#c68b59'];
 const ln=d=>`<path d="${d}" fill="none" stroke="#17204d" stroke-width="3" stroke-linecap="round"/>`,dot=(x,r)=>`<circle cx="${x}" cy="32" r="${r}" fill="#17204d"/>`;
 const EYES=[dot(24,4)+dot(40,4),`<g fill="#fff"><circle cx="24" cy="31" r="8"/><circle cx="40" cy="31" r="8"/></g>`+dot(25,4)+dot(39,4),ln('M19 33q5-7 10 0M35 33q5-7 10 0'),ln('M19 32h10M35 32h10'),dot(24,3)+dot(40,3)+ln('M16 32a8 8 0 1 0 16 0a8 8 0 1 0-16 0M32 32a8 8 0 1 0 16 0a8 8 0 1 0-16 0'),dot(24,4)+ln('M35 32q5-6 10 0')];
 const MOUTH=[ln('M24 43q8 8 16 0'),'<path d="M22 42h20q-10 16-20 0z" fill="#17204d"/>','<circle cx="32" cy="46" r="5" fill="#17204d"/>',ln('M26 45h12'),ln('M24 43q8 7 16 0')+'<path d="M29 47h8v4a4 4 0 0 1-8 0z" fill="#e64980"/>'];
-const HAT=['','<path d="M19 15l-2-13 9 7 6-9 6 9 9-7-2 13z" fill="#ffd23f" stroke="#17204d" stroke-width="2"/>','<path d="M16 17q16-22 32 0zM44 15h15v4H44z" fill="#17204d"/>','<path d="M22 15L32-2l10 17z" fill="#e64980"/><circle cx="32" cy="0" r="3" fill="#fff"/>','<path d="M32 12L18 4v16zM32 12l14-8v16z" fill="#e03131"/>',ln('M11 32C8 2 56 2 53 32')+'<path d="M6 28h8v14H6zM50 28h8v14h-8z" fill="#17204d"/>',ln('M32 11V2')+'<path d="M32 4q10-9 14 0-8 6-14 0z" fill="#2f9e44"/>'];
+const HAT=['','<path d="M19 15l-2-13 9 7 6-9 6 9 9-7-2 13z" fill="#ffd23f" stroke="#17204d" stroke-width="2"/>','<path d="M16 17q16-22 32 0zM44 15h15v4H44z" fill="#17204d"/>','<path d="M22 15L32-2l10 17z" fill="#e64980"/><circle cx="32" cy="0" r="3" fill="#fff"/>','<path d="M32 12L18 4v16zM32 12l14-8v16z" fill="#e03131"/>',ln('M11 32C8 2 56 2 53 32')+'<path d="M6 28h8v14H6zM50 28h8v14h-8z" fill="#17204d"/>',ln('M32 11V2')+'<path d="M32 4q10-9 14 0-8 6-14 0z" fill="#2f9e44"/>','<ellipse cx="32" cy="1" rx="15" ry="4" fill="none" stroke="#ffd23f" stroke-width="4"/>','<path d="M11 20L12 0l16 11zM53 20L52 0 36 11z" fill="#17204d"/>','<g fill="#f783ac"><circle cx="45" cy="8" r="5"/><circle cx="53" cy="12" r="5"/><circle cx="49" cy="18" r="5"/></g><circle cx="49" cy="12" r="3" fill="#ffd23f"/>'];
 const PARTS=[['Colour',COL],['Eyes',EYES],['Mouth',MOUTH],['Hat',HAT]];
 const split=v=>PARTS.map((p,i)=>Math.floor(v/10**i)%10%p[1].length);
 const svg=v=>{const[c,e,m,h]=split(v);return`<svg viewBox="0 -6 64 68" aria-hidden="true"><path d="M9 60V33a23 23 0 0 1 46 0v27q-6 4-11 0-6 4-12 0-6 4-12 0-5 4-11 0z" fill="${COL[c]}" stroke="#17204d" stroke-width="2.5"/><g class="eyes">${EYES[e]}</g>${MOUTH[m]}${HAT[h]}</svg>`};
@@ -121,9 +125,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!io_.conn
 io_.on('kicked',()=>{room=null;store.set('room','');location.href='/'});
 $('leave').onclick=()=>location.href='/';
 $('share').onclick=async()=>{const url=location.origin+'/?room='+room;try{if(navigator.share)await navigator.share({url,text:'Join my room '+room});else{await navigator.clipboard.writeText(url);$('share').textContent='Copied'}}catch{}};
-$('start').onclick=()=>io_.emit('start',{level:$('level').value,hints:$('hints').value,choices:$('choices_n').value,rounds:$('rounds').value,time:$('time').value,custom:$('custom').value});
+$('start').onclick=()=>io_.emit('start',{level:$('level').value,mode:$('mode').value,hints:$('hints').value,choices:$('choices_n').value,rounds:$('rounds').value,time:$('time').value,custom:$('custom').value});
 $('send').onsubmit=e=>{e.preventDefault();io_.emit('chat',$('msg').value);$('msg').value=''};
-io_.on('chat',m=>{const d=el('div',m.text);d.className=m.type;$('log').append(d);if(m.type==='good')beep(660,880);if(m.type==='close')beep(440);$('log').scrollTop=1e9});
+io_.on('chat',m=>{const d=el('div',m.text);d.className=m.type;$('log').append(d);if(m.type==='close')$('msg').animate([{translate:'-8px'},{translate:'8px'},{translate:'0'}],{duration:120,iterations:3});if(m.type==='good')beep(660,880);if(m.type==='close')beep(440);$('log').scrollTop=1e9});
 io_.on('state',s=>{
   S=s;const mine=s.drawer===s.me,host=s.host===s.me,who=s.players.find(p=>p.id===s.drawer)?.name||'';
   let left=s.left;clearInterval(timer);
@@ -138,11 +142,14 @@ io_.on('state',s=>{
   $('scores').replaceChildren(...(s.phase==='over'?ranked.slice(3).map((p,i)=>who_(p,`${i+4}. ${p.name}: ${p.score}`,'line')):s.phase==='reveal'?ranked.map(p=>who_(p,`${p.name} +${s.gain[p.id]||0}`,'line')):[]));
   const ready=s.players.filter(p=>p.on).length>1;$('start').disabled=!ready;$('start').textContent=ready?(s.phase==='over'?'Play again':'Start game'):'Waiting for one more player';
   $('wait').textContent=!host&&['lobby','over'].includes(s.phase)?'Waiting for the host to start':'';
-  const ok=!!s.players.find(p=>p.id===s.me)?.ok;if(ok&&!wasOk)fx('toast','You got it! +'+(s.gain[s.me]||0),{});wasOk=ok;
+  const ok=!!s.players.find(p=>p.id===s.me)?.ok;if(ok&&!wasOk)fx('toast','You got it! +'+(s.gain[s.me]||0),{});if(ok&&!wasOk){navigator.vibrate?.(80);for(let i=0;i<30;i++)fx('conf','',{left:Math.random()*100+'%',background:BG(i%12)})}wasOk=ok;
+  if(changed&&s.phase==='draw')fx('toast',mine?'Your turn to draw!':who+' is drawing',{});
+  $('menu').hidden=!host||s.phase==='lobby';$('save').hidden=s.phase!=='reveal';
+  if(changed&&s.phase==='choose'&&mine)navigator.vibrate?.(150);
   $('reacts').hidden=mine||s.phase!=='draw';
   $('word').textContent=s.phase==='choose'?'':s.word+(s.word.includes('_')?' '+s.word.replace(/ /g,'').length:'');
   $('players').replaceChildren(...[...s.players].sort((a,b)=>b.score-a.score).map(p=>{
-    const b=el('button',`${p.id===s.drawer?'✏️ ':''}${p.ok?'✅ ':''}${p.name} ${p.score}${p.on?'':' (away)'}`,()=>{if(host&&p.id!==s.me&&confirmKick===p.id)io_.emit('kick',p.id);else if(host&&p.id!==s.me){confirmKick=p.id;b.textContent='Tap again to remove'}});b.prepend(face(p.av));if(p.ok)b.classList.add('ok');return b}));
+    const b=el('button',`${p.id===s.drawer?'✏️ ':''}${p.ok?'✅ ':''}${p.name} ${p.score}${p.streak>1?' 🔥'+p.streak:''}${p.on?'':' (away)'}`,()=>{if(host&&p.id!==s.me&&confirmKick===p.id)io_.emit('kick',p.id);else if(host&&p.id!==s.me){confirmKick=p.id;b.textContent='Tap again to remove'}});b.prepend(face(p.av));if(p.ok)b.classList.add('ok');return b}));
   $('over').hidden=s.phase==='draw';
   const win=[...s.players].sort((a,b)=>b.score-a.score)[0];
   $('title').textContent={lobby:'Room '+s.code,choose:mine?'Pick a word':who+' is picking a word',reveal:'Word: '+s.word,over:'Winner: '+win?.name,draw:''}[s.phase];
@@ -160,7 +167,8 @@ const pc=document.createElement('input');pc.type='color';pc.ariaLabel='Custom co
 $('tools').prepend(el('button','Eraser',()=>{color='#ffffff';size=28;fill=false;fb.classList.remove('sel')}),fb,el('button','Undo',()=>io_.emit('undo')),el('button','Clear',()=>io_.emit('clear')));
 function paint(o){
   if(o.f)return flood(o.a,o.c);
-  g.strokeStyle=o.c;g.lineWidth=o.w;g.lineCap='round';g.beginPath();g.moveTo(...o.a);g.lineTo(...o.b);g.stroke();
+  g.strokeStyle=o.c;g.lineWidth=o.w;g.lineCap='round';const[x,y]=o.a,[u,v]=o.b;g.beginPath();
+  if(o.k==='box')g.rect(x,y,u-x,v-y);else if(o.k==='circle')g.ellipse((x+u)/2,(y+v)/2,Math.abs(u-x)/2,Math.abs(v-y)/2,0,0,7);else{g.moveTo(x,y);g.lineTo(u,v)}g.stroke();
 }
 function flood([x,y],hex){
   const img=g.getImageData(0,0,800,600),d=new Uint32Array(img.data.buffer),t=d[y*800+x];
@@ -177,8 +185,29 @@ const pos=e=>{const r=cv.getBoundingClientRect(),k=Math.min(r.width/800,r.height
   return[f((e.clientX-r.left-(r.width-800*k)/2)/k,799),f((e.clientY-r.top-(r.height-600*k)/2)/k,599)]};
 const send=o=>{paint(o);io_.emit('op',o)};
 const can=()=>S&&S.phase==='draw'&&S.drawer===S.me;
+let shape='pen',snap,from;
+const tb=el('button','✏️ Pen',()=>{const k=['pen','line','box','circle'];shape=k[(k.indexOf(shape)+1)%4];fill=false;fb.classList.remove('sel');tb.textContent={pen:'✏️ Pen',line:'📏 Line',box:'⬜ Box',circle:'⭕ Circle'}[shape]});
+$('tools').prepend(tb,el('button','Redo',()=>io_.emit('redo')));
+const item=b=>({s:stroke,k:shape,a:from,b,c:color,w:size});
 cv.onpointerdown=e=>{if(!can())return;cv.setPointerCapture(e.pointerId);stroke=Date.now();const a=pos(e);
-  if(fill)return send({s:stroke,f:1,a,c:color});last=a;send({s:stroke,a,b:a,c:color,w:size})};
-cv.onpointermove=e=>{if(!last||!can())return;const b=pos(e);send({s:stroke,a:last,b,c:color,w:size});last=b};
-cv.onpointerup=cv.onpointercancel=()=>last=null;
+  if(fill)return send({s:stroke,f:1,a,c:color});
+  if(shape!=='pen'){from=a;snap=g.getImageData(0,0,800,600);return}
+  last=a;send({s:stroke,a,b:a,c:ink(),w:size})};
+cv.onpointermove=e=>{if(!can())return;const b=pos(e);
+  if(snap){g.putImageData(snap,0,0);paint(item(b))}else if(last){send({s:stroke,a:last,b,c:ink(),w:size});last=b}};
+cv.onpointerup=e=>{if(snap&&can()){g.putImageData(snap,0,0);send(item(pos(e)))}snap=last=null};
+cv.onpointercancel=()=>{if(snap&&can())g.putImageData(snap,0,0);snap=last=null};
+let rainbow=false,hue=0;
+const ink=()=>rainbow?`hsl(${hue=(hue+7)%360} 90% 55%)`:color;
+const rb=el('button','🌈',()=>{rainbow=!rainbow;rb.classList.toggle('sel',rainbow)});rb.ariaLabel='Rainbow brush';
+$('tools').addEventListener('click',e=>{if(e.target.className.startsWith('c')||e.target.textContent==='Eraser'||e.target.type==='color'){rainbow=false;rb.classList.remove('sel')}});
+$('tools').prepend(rb);
+const THEMES=[['Ocean','#3b2fb5','#2169d6'],['Sunset','#8f2d7a','#d9542b'],['Forest','#10564a','#2f7d32'],['Candy','#b4278f','#6b45d6'],['Night','#0d1028','#2a2f5c']];
+let th=+store.get('theme')||0;
+function theme(){const[n,a,b]=THEMES[th%5];document.body.style.setProperty('--a',a);document.body.style.setProperty('--b',b);$('theme').textContent='🎨 Theme: '+n;store.set('theme',th%5)}
+$('theme').onclick=()=>{th=(th+1)%5;theme()};theme();
+$('menu').onchange=()=>{if($('menu').value)io_.emit($('menu').value);$('menu').value=''};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=cv.toDataURL();a.download='doodle.png';a.click()};
+const awake=()=>{if(room&&!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};
+document.addEventListener('visibilitychange',awake);$('create').addEventListener('click',awake);$('game').addEventListener('click',awake);
 </script></body></html>
