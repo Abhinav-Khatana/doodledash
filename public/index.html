@@ -59,6 +59,8 @@ body{background:radial-gradient(#ffffff22 2px,transparent 3px) 0 0/26px 26px,lin
 #sound,#wake{position:fixed;left:50%;translate:-50%;width:min(92vw,340px);background:#fff;border:3px solid var(--ink);border-radius:16px;padding:14px;z-index:20;text-align:center;font-weight:700}
 #sound{top:20%;display:flex;flex-direction:column;gap:12px}#sound label{display:flex;justify-content:space-between;gap:8px}#wake{bottom:20px}
 body.typing #players,body.typing #reacts,body.typing #bar{display:none}body.typing canvas{max-height:calc(var(--vh,100vh)*.5)}body.typing #log{min-height:40px}body.typing #game{gap:4px;padding:0}
+#top{flex-wrap:wrap}#word{order:9;flex:0 0 100%;white-space:pre-wrap;overflow:visible;overflow-wrap:anywhere;font-size:clamp(16px,5.2vw,22px);letter-spacing:2px;line-height:1.3}
+#choices{flex-wrap:wrap}#choices button{flex:1 1 90px;overflow-wrap:anywhere}
 </style></head><body>
 <main id="home"><h1>Doodle Dash</h1><p class="tag">One draws, everyone else races to guess.</p><div class="card">
 <div id="avs"></div><input id="name" maxlength="16" placeholder="Username" autocomplete="off">
